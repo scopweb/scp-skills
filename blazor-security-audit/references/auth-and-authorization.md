@@ -71,7 +71,35 @@ builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
 .AddEntityFrameworkStores<AppDbContext>();
 ```
 
-**Important**: ASP.NET Core Identity UI uses Razor Pages, not Blazor components. Identity pages (login, register, etc.) should remain as Razor Pages — do NOT convert them to Blazor components.
+**Identity UI — dos variantes, ambas válidas:**
+
+- **Blazor Web App template (.NET 8+)**: Identity se genera como componentes Razor en `Components/Account/` renderizados con **static SSR** (no interactivos). Deben seguir siendo estáticos: `SignInManager` necesita un `HttpContext` real para emitir la cookie, así que **no** les pongas `@rendermode InteractiveServer`.
+- **Default UI clásica** (`AddDefaultIdentity` + `Microsoft.AspNetCore.Identity.UI`): Razor Pages en `Areas/Identity`. También válida dentro de una app Blazor.
+
+### Scaffolded Identity — CVE-2026-118741 (nov-2026, High, CVSS 8.1)
+
+Las plantillas/scaffolding de Identity generaban `ForgotPassword` y `ResendEmailConfirmation`
+(Razor Pages **y** sus equivalentes Blazor en `Components/Account/Pages`) enviando el correo a la
+dirección **recibida en la petición** en lugar de a la almacenada en la cuenta (CWE-640).
+**El fallo está en el código generado de la app: ni el runtime ni actualizar las herramientas lo
+reparan.**
+
+Check de auditoría — buscar en ambos handlers el destinatario del envío:
+
+```csharp
+// ❌ Generado por plantillas <= 10.0.14
+await EmailSender.SendPasswordResetLinkAsync(user, Input.Email, callbackUrl);
+
+// ✅ Mantener Input.Email solo para localizar la cuenta; enviar a la dirección almacenada
+var email = await UserManager.GetEmailAsync(user)
+    ?? throw new InvalidOperationException("User has no stored email.");
+await EmailSender.SendPasswordResetLinkAsync(user, email, callbackUrl);
+```
+
+- Aplica igual a `SendConfirmationLinkAsync` y a `IEmailSender.SendEmailAsync(Input.Email, …)` en Razor Pages (`_userManager`).
+- No tocar la búsqueda de usuario, las respuestas de "usuario inexistente", las comprobaciones de confirmación ni la generación del token.
+- Reaplicar el arreglo si se vuelve a ejecutar el scaffolding. Herramientas corregidas: SDK 10.0.404 (`Microsoft.DotNet.Web.ProjectTemplates.10.0` 10.0.15), `Microsoft.VisualStudio.Web.CodeGeneration.Design` / `CodeGenerators.Mvc` 10.0.3, `dotnet-scaffold` 20.3.0.
+- Apps sin Identity scaffolded (cookie propia, OIDC puro) no están afectadas.
 
 ---
 
@@ -169,17 +197,30 @@ public sealed class OrderService(
 .NET 10 adds built-in support for passwordless authentication:
 
 ```csharp
-// Program.cs
-builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
+// Program.cs — no existe AddPasskeys() en la API RTM (era un nombre de las previews).
+// Los passkeys se activan con el esquema v3 de Identity + una migración EF (tabla AspNetUserPasskeys).
+builder.Services.AddIdentityCore<ApplicationUser>(options =>
+    {
+        options.SignIn.RequireConfirmedAccount = true;
+        options.Stores.SchemaVersion = IdentitySchemaVersions.Version3;
+    })
     .AddEntityFrameworkStores<AppDbContext>()
-    .AddDefaultTokenProviders()
-    .AddPasskeys(); // .NET 10 built-in
+    .AddSignInManager()
+    .AddDefaultTokenProviders();
 
-// Note: Passkeys augment passwords, they don't fully replace them yet
-// Registration still requires a password in default templates
+builder.Services.Configure<IdentityPasskeyOptions>(options =>
+{
+    options.ServerDomain = "app.example.com"; // Relying Party ID — fijarlo explícitamente en producción
+});
 ```
 
-Passkeys are phishing-resistant and work cross-device. Consider implementing them for high-security apps.
+Puntos de auditoría:
+
+- Solo la plantilla **Blazor Web App** trae endpoints y UI de passkeys; en MVC/Razor Pages hay que portarlos.
+- **`ServerDomain` (RP ID)**: si no se fija, se deriva del host de la petición → exige validación de Host header (`AllowedHosts` ≠ `*`, y cabeceras reenviadas correctas tras ARR/YARP). Un RP ID de dominio padre (`example.com`) hace válido el passkey en **todos** los subdominios: no usarlo si alguno sirve contenido no confiable.
+- La implementación **no valida attestation statements** por defecto y está limitada a escenarios de autenticación de Identity (no es una librería WebAuthn completa).
+- Requiere contexto seguro (HTTPS) y la migración del esquema v3 aplicada.
+- Los passkeys son un factor primario resistente a phishing; mantener un flujo de recuperación de cuenta igual de robusto (ver CVE-2026-118741 arriba).
 
 ---
 
@@ -213,3 +254,5 @@ Corresponden principalmente a **OWASP Top 10:2025** A07 (Authentication Failures
 | Token/secret in appsettings | Credential exposure | Scan for API keys, connection strings |
 | Missing HTTPS on auth endpoints | Credential interception | Check `Cookie.SecurePolicy` |
 | Custom AuthStateProvider bugs | Auth bypass | Review custom implementations carefully |
+| Scaffolded `ForgotPassword`/`ResendEmailConfirmation` mailing `Input.Email` (CVE-2026-118741) | Account takeover via reset link sent to attacker address | Grep `Input.Email` in `SendPasswordResetLinkAsync` / `SendConfirmationLinkAsync` / `SendEmailAsync` calls |
+| `@rendermode InteractiveServer` on Identity account components | Sign-in cookie cannot be issued / broken auth flow | Check `Components/Account/**` stays static SSR |

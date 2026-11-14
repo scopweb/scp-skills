@@ -90,7 +90,7 @@ public static class SecurityHeadersMiddleware
             headers.Append("X-Content-Type-Options", "nosniff");
 
             // Clickjacking protection
-            headers.Append("X-Frame-Options", "DENY");
+            headers.Append("X-Frame-Options", "DENY"); // si el CSP usa frame-ancestors 'self', usar SAMEORIGIN para no contradecirlo
 
             // XSS filter (legacy browsers)
             headers.Append("X-XSS-Protection", "0");
@@ -348,9 +348,16 @@ dotnet restore
 # Outdated packages (potential unpatched vulnerabilities)
 dotnet list package --outdated
 
-# Runtime y SDK parcheados — mínimos jun-2026 (OWASP A03:2025 Software Supply Chain)
-dotnet --list-runtimes   # Microsoft.AspNetCore.App >= 10.0.9 (CVE-2026-45591, CVE-2026-45491)
-dotnet --version         # SDK >= 10.0.301 (CVE-2026-45490: EoP via named pipe del SDK en Windows)
+# Runtime y SDK parcheados (OWASP A03:2025 Software Supply Chain)
+# Los valores mínimos y la lista de CVE están en security-baseline.md — no duplicarlos aquí.
+dotnet --list-runtimes   # Microsoft.AspNetCore.App >= mínimo del baseline, en cada host
+dotnet --version         # SDK >= mínimo del baseline, en cada agente de build
+
+# Paquetes versionados aparte del runtime (el parche del runtime NO los cubre): ver la tabla
+# "CVE que NO se arreglan actualizando el runtime" de security-baseline.md
+dotnet list package --include-transitive
+
+# TFMs fuera de soporte: buscar net8.0 / net9.0 en los .csproj y Directory.Build.props
 ```
 
 ### Third-party tools
@@ -424,10 +431,16 @@ builder.Host.UseSerilog((context, config) =>
 
 Used for encrypting cookies, antiforgery tokens, and other protected data.
 
-> **CVE-2026-40372**: las versiones 10.0.0–10.0.6 de `Microsoft.AspNetCore.DataProtection`
-> calculan el HMAC sobre bytes incorrectos en el managed authenticated encryptor.
 > Verifica que cualquier paquete `Microsoft.AspNetCore.DataProtection*` referenciado
-> explícitamente esté fuera de ese rango (alineado con runtime 10.0.9+).
+> explícitamente esté alineado con el runtime (mínimo del baseline): los paquetes del shared
+> framework se actualizan con el runtime, pero una referencia explícita desactualizada
+> puede quedarse atrás y saltarse los parches de seguridad.
+>
+> **CVE-2026-40372 (corregido en 10.0.7):** los paquetes `Microsoft.AspNetCore.DataProtection`
+> 10.0.0–10.0.6 calcularon el HMAC sobre los bytes equivocados, permitiendo forjar payloads
+> que pasaban la comprobación de autenticidad. Actualizar el runtime **no basta**: los tokens
+> falsificados durante la ventana vulnerable **siguen siendo válidos** hasta que se rota el
+> key ring de Data Protection. Audítalo como hallazgo si la app llegó a correr en 10.0.0–10.0.6.
 
 ```csharp
 // Configure persistent key storage (essential for multi-server or container deployments)

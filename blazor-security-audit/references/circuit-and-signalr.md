@@ -79,24 +79,58 @@ builder.Services.AddSignalR(options =>
 });
 ```
 
+### Identidad de la conexión SignalR — CVE-2026-114146 (nov-2026, Critical)
+
+Corregido en **10.0.15** (10-nov-2026). CVSS 9.0, CWE-863: las conexiones SignalR no quedaban
+ligadas de forma consistente a la identidad negociada al establecer la conexión, de modo que
+mensajes inyectados podían ejecutar invocaciones de Hub **como la víctima**. Es exactamente la
+amenaza "circuit hijacking" de arriba, pero en el framework.
+
+- El advisory nombra SignalR (no Blazor), pero un circuito Blazor Server es una conexión SignalR:
+  trátalo como aplicable a **toda** app Blazor Server y a cualquier hub adicional.
+- **Runtime ≥ 10.0.15** (o el mínimo del [baseline](security-baseline.md), si es superior) en todos los hosts. Framework-dependent: actualizar el runtime **y reiniciar**
+  la app / app pool. Self-contained y contenedores: **recompilar y redesplegar** (el runtime del host
+  no los parchea).
+- No hay mitigación por configuración: `RequireAuthorization()`, CORS o límites de mensaje no lo cubren.
+- Hallazgo **High** (considerar **Critical** si la app es accesible desde Internet) mientras el runtime sea < 10.0.15.
+
 ### MessagePack hub protocol (CVE-2026-45591)
 
 Runtimes < 10.0.9 sufren un stack overflow (DoS) al deserializar arrays MessagePack
-profundamente anidados en el hub protocol de SignalR. Checks de auditoría:
+profundamente anidados en el hub protocol de SignalR (corregido en 10.0.9). Checks de auditoría:
 
-- **Runtime ≥ 10.0.9** — obligatorio si algún hub usa `AddMessagePackProtocol()`.
+- **Runtime al mínimo del baseline** ([security-baseline.md](security-baseline.md)) — obligatorio si algún hub usa `AddMessagePackProtocol()`.
 - Audita la versión de `Microsoft.AspNetCore.SignalR.Protocols.MessagePack` si se referencia explícitamente.
 - El circuito de Blazor Server usa su propio protocolo binario, pero los hubs SignalR adicionales de la app sí pueden negociar MessagePack.
 - `MaximumReceiveMessageSize` NO mitiga este CVE: la anidación profunda cabe en pocos bytes.
 
+### Sockets y Brotli — CVE-2026-70197 / CVE-2026-111497 (banda oct-2026)
+
+Dos CVEs de la release OOB de 10.0.14 (25-oct-2026) que afectan a apps Blazor Server:
+
+| CVE | Qué rompe | Dónde aparece en Blazor Server |
+|-----|-----------|-------------------------------|
+| **CVE-2026-111497** | Out-of-bounds write en el **decodificador Brotli** de .NET | `HttpClientHandler.AutomaticDecompression = DecompressionMethods.All` (típico en clientes tipados que llaman APIs externas), middleware `UseRequestDecompression()`, APIs Brotli de `System.IO.Compression` |
+| **CVE-2026-70197** | Corrupción de memoria en `SocketAsyncEventArgs` | SignalR (WebSockets / long polling), `HttpClient` saliente, cualquier `Socket` con operaciones asíncronas |
+
+Checks de auditoría:
+
+- **Runtime al mínimo del baseline** (ambos corregidos en 10.0.14) — no basta con 10.0.13: el advisory re-publicó CVE-2026-70197 porque la build del 13-oct solo lo corregía parcialmente.
+- **Audita cada registro de `HttpClient`**: `new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All }` o `services.AddHttpClient(..., c => c.ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AutomaticDecompression = ... }))`. No está activo por defecto → si lo activaste, es un hallazgo **High** mientras el runtime sea < 10.0.14.
+- `MapStaticAssets()` **no** está afectado: sirve assets precomprimidos, no descomprime datos de cliente.
+
 ### Disable CORS for SignalR hub (if not needed)
 
 ```csharp
-// If CORS is globally enabled, disable for Blazor hub
-app.MapBlazorHub().RequireCors(policy =>
-    policy.WithOrigins("https://yourdomain.com")
-          .AllowCredentials());
+// En el modelo Razor Components (.NET 8+), el hub de Blazor se mapea con
+// AddInteractiveServerRenderMode() — aplica la policy CORS sobre ese builder:
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode()
+    .RequireCors(policy => policy
+        .WithOrigins("https://yourdomain.com")
+        .AllowCredentials());
 
+// MapBlazorHub() es la API del hosting model legacy (Blazor Server ≤ .NET 7)
 // Or disable completely with DisableCors attribute
 ```
 

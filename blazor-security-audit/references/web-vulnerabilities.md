@@ -399,8 +399,17 @@ if (!full.StartsWith(Path.GetFullPath(baseDir) + Path.DirectorySeparatorChar,
 
 `TarFile.ExtractToDirectory` en runtimes < 10.0.9 permite symlink traversal: un tar
 malicioso escribe fuera del directorio destino. Si la app extrae archivos subidos:
-runtime **≥ 10.0.9** obligatorio, extraer a un directorio dedicado y verificar la ruta
+runtime al **mínimo del baseline** obligatorio ([security-baseline.md](security-baseline.md)), extraer a un directorio dedicado y verificar la ruta
 resuelta de cada entrada antes de escribir (mismo patrón de containment de arriba).
+
+### Descompresión Brotli desde entrada no confiable — CVE-2026-111497
+
+Corregido en **10.0.14** (release OOB, 25-oct-2026): out-of-bounds write en el decodificador
+Brotli de .NET. Afecta a ASP.NET Core **request decompression**
+(`app.UseRequestDecompression()`), a **`HttpClientHandler.AutomaticDecompression`** y a las APIs
+Brotli de `System.IO.Compression`. Ninguna está activa por defecto, así que el hallazgo depende
+de la configuración: si la app descomprime datos de cliente o de terceros, exige runtime
+al **mínimo del baseline** y considera limitar los formatos aceptados a los estrictamente necesarios.
 
 ### IDOR (insecure direct object reference)
 
