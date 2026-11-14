@@ -91,7 +91,9 @@ public class ProductsController : ControllerBase { }
 
 ## Authentication
 
-> Cookies, antiforgery and TempData depend on **Data Protection** — run on **.NET 10.0.9+** (CVE-2026-40372 broke the HMAC in 10.0.0–10.0.6).
+> Cookies, antiforgery and TempData depend on **Data Protection** — run on the minimum runtime in [security-baseline.md](security-baseline.md) (CVE-2026-40372 broke the HMAC in 10.0.0–10.0.6, fixed in 10.0.7) **and rotate the key ring** if the app ever ran on an affected version, otherwise forged payloads stay valid.
+>
+> Scaffolded Identity `ForgotPassword` / `ResendEmailConfirmation` that mail `Input.Email` instead of `UserManager.GetEmailAsync(user)` are an account-takeover bug (CVE-2026-118741) — see [auth.md](auth.md#scaffolded-identity-pages--cve-2026-118741).
 
 ```csharp
 // ❌ Hardcoding JWT secret
@@ -152,23 +154,25 @@ await db.QueryAsync<ProductDto>(new CommandDefinition(sql, cancellationToken: ct
 // ❌ QueryAsync().FirstOrDefault() — fetches all rows then discards
 var product = (await db.QueryAsync<ProductDto>(sql, new { Id = id })).FirstOrDefault();
 
-// ✅ QuerySingleOrDefaultAsync — stops after first row
+// ✅ QuerySingleOrDefaultAsync — enforces 0–1 rows; throws if a second row exists
 var product = await db.QuerySingleOrDefaultAsync<ProductDto>(
     new CommandDefinition(sql, new { Id = id }, cancellationToken: ct));
 
 
 // ❌ Scoped IDbConnection used across concurrent operations
-// Multiple async calls on same IDbConnection in Blazor circuits is unsafe
-// For Razor Pages/MVC this is fine (one request = one connection)
+// A scoped connection is safe only for sequential use.
+// Razor Pages/MVC requests can also run concurrent work (e.g. Task.WhenAll).
+// Give concurrent operations separate connections; use one connection sequentially per transaction.
 
 
 // ❌ Transactions without explicit open
 await using var tx = db.BeginTransaction(); // fails if connection not open
 
 // ✅ Open first
-if (db is SqlConnection c && c.State != ConnectionState.Open)
-    await c.OpenAsync(ct);
-await using var tx = await c.BeginTransactionAsync(ct);
+var connection = (SqlConnection)db;
+if (connection.State != ConnectionState.Open)
+    await connection.OpenAsync(ct);
+await using var tx = await connection.BeginTransactionAsync(ct);
 
 
 // ❌ Catching and swallowing in transaction
@@ -231,11 +235,11 @@ CreatedAt = DateTime.UtcNow;
 ## Pipeline & Errors (.NET 10)
 
 ```csharp
-// ❌ UseStaticFiles() in .NET 10 — bundles no están fingerprinted, no hay Brotli auto
-app.UseStaticFiles();
-
-// ✅ MapStaticAssets() activa el pipeline fingerprint + precompression
+// ✅ Build-time assets: optimized endpoint delivery
 app.MapStaticAssets();
+
+// ✅ UseStaticFiles remains supported for files outside the manifest.
+// Configure FileProvider/RequestPath for runtime-generated or external files.
 
 
 // ❌ Custom JSON shape in cada controller para errores de validación
@@ -249,8 +253,8 @@ builder.Services.AddProblemDetails();
 app.UseExceptionHandler(async ctx => { /* 80 líneas */ });
 
 // ✅ Múltiples IExceptionHandler — el primer TryHandleAsync=true gana
-builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddExceptionHandler<DbExceptionHandler>();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>(); // catch-all last
 app.UseExceptionHandler();
 
 

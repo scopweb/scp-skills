@@ -1,8 +1,8 @@
 ---
 name: razor-dotnet10
 description: >
-  Best practices for ASP.NET Core Razor Pages + MVC + API Controllers with .NET 10.0.9
-  (SDK 10.0.301, Jun 2026 LTS), C# 14, SQL Server, and Dapper. Use this skill for
+  Best practices for ASP.NET Core Razor Pages + MVC + API Controllers with .NET 10.0.15
+  (SDK 10.0.404, Nov 2026 LTS), C# 14, SQL Server, and Dapper. Use this skill for
   Razor Pages (.cshtml), MVC Controllers, API Controllers, authentication
   (Cookie/Identity + JWT Bearer), minimal middleware pipelines, and Dapper data access.
   Triggers on: Razor Pages, PageModel, @page, MVC controller, IActionResult,
@@ -17,43 +17,56 @@ license: MIT
 
 # ASP.NET Core Razor Pages + MVC + API — .NET 10 & C# 14
 
-**.NET 10.0.9** (LTS — .NET 10 GA Nov 2025; current patch Jun 2026) with **SDK 10.0.301** and **C# 14**.
+**.NET 10.0.15** (LTS — .NET 10 GA Nov 2025; current patch Nov 10, 2026) with **SDK 10.0.404** and **C# 14**.
 Focused on the **HTTP request/response** model (Razor Pages, MVC, API Controllers).
+
+Last reviewed: **2026-11-14**. Sources: [10.0.15 release notes](https://github.com/dotnet/core/blob/main/release-notes/10.0/10.0.15/10.0.15.md), [Nov 2026 servicing post](https://devblogs.microsoft.com/dotnet/dotnet-and-dotnet-framework-november-2026-servicing-updates/), [release metadata](https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json), [static files](https://learn.microsoft.com/aspnet/core/fundamentals/static-files?view=aspnetcore-10.0), [cookie API behavior](https://learn.microsoft.com/dotnet/core/compatibility/aspnet-core/10/cookie-authentication-api-endpoints), [passkeys](https://learn.microsoft.com/aspnet/core/security/authentication/passkeys/?view=aspnetcore-10.0).
 
 ## Versions
 
 | Component | Version |
 |-----------|---------|
-| .NET Runtime | 10.0.9 |
-| .NET SDK | 10.0.301 |
+| .NET Runtime | 10.0.15 |
+| .NET SDK | 10.0.404 |
 | C# | 14 |
 | TargetFramework | `net10.0` |
 | LangVersion | `14` |
 
-> SDK 10.0.301 is the banded SDK that ships 10.0.9 — pin your `global.json` to it for reproducible builds.
->
-> **10.0.9 is a security patch (Jun 9 2026)** — stay on the latest 10.0.x. June 2026 fixes relevant here:
->
-> - **CVE-2026-40372** — `Microsoft.AspNetCore.DataProtection` 10.0.0–10.0.6 computed the HMAC over the wrong bytes. Data Protection backs auth cookies, antiforgery tokens and TempData, so **require runtime 10.0.9+** (and 10.0.9+ of the standalone DataProtection packages if referenced directly).
-> - **CVE-2026-42899 / CVE-2026-45591** — ASP.NET Core denial-of-service; patched in 10.0.9.
-> - **CVE-2026-45490** — elevation of privilege in the .NET SDK on Windows; require **SDK 10.0.301+** (pinned below).
-> - **CVE-2026-45491** — `TarFile.ExtractToDirectory` symlink traversal; relevant if you extract user-supplied archives.
->
-> Align security reviews with **OWASP Top 10:2025** (new: A03 Software Supply Chain Failures, A10 Mishandling of Exceptional Conditions; SSRF now folds into A01). For a full audit (cookies, antiforgery, JWT validation, redirect handling), use the **`blazor-security-audit`** skill — its checklist applies to Razor/MVC/API too.
+> SDK 10.0.404 is the banded SDK that ships runtime 10.0.15 — pin your `global.json` to it for reproducible builds.
+> .NET 10 is **LTS** — support runs to **Nov 14, 2028**.
 
-## What's New in .NET 10 (Razor/MVC/API)
+### Security baseline (Nov 2026)
 
-The deltas most relevant to a request/response app:
+**Minimum: runtime ≥ 10.0.15, SDK ≥ 10.0.404** (or 10.0.115). Full release history, CVE tables and the
+patch-upgrade checklist live in **[security-baseline.md](references/security-baseline.md)** — read it
+before any version bump, upgrade or deployment question. The essentials for a Razor/MVC/API app:
 
-- **`MapStaticAssets()`** — fingerprinted static web assets with Brotli/Gzip precompression (~76% smaller JS/CSS). Use it instead of `UseStaticFiles()` so framework and tag-helper CSS/JS bundles pick up fingerprinting and long-lived caching.
-- **Native OpenAPI source generator** — `AddOpenApi()` ships the OpenAPI 3.x spec out of the box; pair with `Scalar.AspNetCore` for the UI in dev. No more Swashbuckle dependency.
-- **`OutputCache` middleware** — first-class response caching with policies, tags, and `IOutputCacheStore` (Redis/SQL) for distributed scenarios.
-- **HybridCache (`Microsoft.Extensions.Caching.Hybrid`)** — L1 + optional L2 cache with stampede protection. Great fit for reference data and hot Dapper reads.
-- **`ProblemDetails` enhancements** — `IProblemDetailsService` + `AddProblemDetails()` for central validation/error responses. `IExceptionHandler` (introduced in .NET 8) is now the idiomatic replacement for `UseExceptionHandler` lambdas.
-- **`TimeProvider` injection** — `services.AddSingleton(TimeProvider.System)` so services can be unit-tested without `DateTime.UtcNow`.
-- **Rate limiting middleware** (`AddRateLimiter` / `UseRateLimiter`) — built-in token-bucket/fixed-window/sliding-window/concurrency limiters, part of the shared framework (namespace `Microsoft.AspNetCore.RateLimiting`). No NuGet package needed for basic throttling.
-- **Passkeys / WebAuthn** first-class in Identity (`IdentityPasskey<TUser>`) — passwordless login with hardware keys.
-- **C# 14** — `field` keyword, extension blocks, null-conditional assignment, more pattern-matching ergonomics — see the highlights block below.
+- **Scaffolded Identity pages (CVE-2026-118741, High)** — `ForgotPassword` / `ResendEmailConfirmation` generated by templates ≤ 10.0.14 mail the request-supplied address. It is in *your* source: no runtime or tooling update fixes it. See [auth.md](references/auth.md).
+- **Data Protection key ring (CVE-2026-40372)** — apps that ever ran on 10.0.0–10.0.6 must rotate it; upgrading alone leaves forged cookies / antiforgery tokens / TempData valid.
+- **Also not fixed by the runtime**: the `System.Formats.Cbor` package (CVE-2026-118747) and Blazor WASM host packages (CVE-2026-102870).
+- **Runtime-fixed, config-dependent**: SignalR identity binding (CVE-2026-114146, Critical — only if the app maps hubs) and the Brotli decoder (CVE-2026-111497 — audit `AutomaticDecompression` / `UseRequestDecompression()`).
+- **SDK band**: a `global.json` pinned to the 3xx band (10.0.301/302/303) can never reach the patched runtime — pin 10.0.404.
+
+> For a full audit (cookies, antiforgery, JWT validation, redirect handling), use the **`blazor-security-audit`** skill — its checklist applies to Razor/MVC/API too.
+
+## Platform features to prefer (Razor/MVC/API on .NET 10)
+
+Not all of these are *new in .NET 10* — the version each one arrived in is noted, because it matters when reading older code or docs:
+
+**New in .NET 10**
+
+- **Cookie auth returns 401/403 for API endpoints** instead of redirecting to the login page — detection is metadata-based (`[ApiController]`, minimal APIs), not path-based. Remove hand-written `OnRedirectToLogin` workarounds.
+- **Passkeys / WebAuthn** in Identity (`IdentityUserPasskey<TKey>`, Identity schema v3) — only the Blazor Web App template ships UI; see [auth.md](references/auth.md).
+- **OpenAPI 3.1** documents from `AddOpenApi()`; pair with `Scalar.AspNetCore` for the dev UI.
+- **C# 14** — `field` keyword, extension blocks, null-conditional assignment — see the highlights block below.
+
+**Already there, still the right default**
+
+- **`MapStaticAssets()`** (.NET 9) — fingerprinted static web assets with build-time Brotli/Gzip precompression. Prefer it for build-time assets; use `UseStaticFiles()` alongside it for files outside the manifest.
+- **`AddOpenApi()` / `Microsoft.AspNetCore.OpenApi`** (.NET 9) — built-in document generation; Swashbuckle is no longer in the templates.
+- **HybridCache** (`Microsoft.Extensions.Caching.Hybrid`, GA in the .NET 9 timeframe) — L1 + optional L2 cache with stampede protection. Good fit for reference data and hot Dapper reads.
+- **`IExceptionHandler`** and **`TimeProvider`** (.NET 8) — idiomatic global error handling; `services.AddSingleton(TimeProvider.System)` for testable time.
+- **`OutputCache` middleware**, **rate limiting** (`AddRateLimiter` / `UseRateLimiter`) and **`AddProblemDetails()` / `IProblemDetailsService`** (.NET 7) — all in the shared framework, no NuGet package needed.
 
 > See **`blazor-dotnet10`** for the **Blazor Server** circuit-specific changes (`ReconnectModal`, `[PersistentState]`, `NotFound()`, etc.) — they don't apply here.
 
@@ -61,6 +74,7 @@ The deltas most relevant to a request/response app:
 
 | File | Read when... |
 |------|--------------|
+| [security-baseline.md](references/security-baseline.md) | Version bumps, patch upgrades, deployment: minimum runtime/SDK, CVE tables, upgrade checklist, how to update this skill on the next patch |
 | [program-cs.md](references/program-cs.md) | Configuring `Program.cs`, pipeline, services, Identity, JWT, Scalar/OpenAPI |
 | [razor-pages.md](references/razor-pages.md) | PageModel, routing, handlers, model binding, validation, TempData, tag helpers |
 | [api-controllers.md](references/api-controllers.md) | `[ApiController]`, routing, `ActionResult<T>`, filters, versioning, ProblemDetails, OpenAPI |
@@ -76,16 +90,22 @@ Read the relevant reference file **before** implementing.
 
 ### Pin SDK with `global.json`
 
-Place at repo root to lock the SDK to **10.0.301** for reproducible builds:
+Place at repo root to lock the SDK to **10.0.404** for reproducible builds:
 
 ```json
 {
   "sdk": {
-    "version": "10.0.301",
-    "rollForward": "latestFeature"
+    "version": "10.0.404",
+    "rollForward": "latestPatch"
   }
 }
 ```
+
+> `latestPatch` stays within the 10.0.4xx band (picks up security patches, stays reproducible). `latestFeature` would silently jump to 10.0.5xx when installed — use it only if you *want* to float across feature bands.
+>
+> The old pin `10.0.301` (3xx band) **cannot** reach 10.0.15: the 3xx band stops at 10.0.303. Migrate to `10.0.404` (4xx band) or `10.0.115` (1xx band) — both ship 10.0.15.
+>
+> With the .NET 11 SDK installed side by side, `latestPatch` still never leaves the 10.0.4xx band. Without a `global.json`, the CLI uses the newest installed SDK (11.0.100) to build `net10.0` — pin it.
 
 ### Shared MSBuild properties (`Directory.Build.props`)
 
@@ -118,8 +138,8 @@ Place at repo root to apply consistent settings across every project in the solu
     <LangVersion>14</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- Pin runtime to 10.0.9 for self-contained/published apps -->
-    <RuntimeFrameworkVersion>10.0.9</RuntimeFrameworkVersion>
+    <!-- Pin runtime to 10.0.15 for self-contained/published apps -->
+    <RuntimeFrameworkVersion>10.0.15</RuntimeFrameworkVersion>
     <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
 
@@ -146,7 +166,7 @@ Place at repo root to apply consistent settings across every project in the solu
 </Project>
 ```
 
-> `TargetFramework` stays `net10.0` (a floating major). `RuntimeFrameworkVersion` is what pins the **runtime** patch to `10.0.9`; `global.json` pins the **SDK** band to `10.0.301`. Use both when reproducibility matters.
+> `TargetFramework` stays `net10.0` (a floating major). `RuntimeFrameworkVersion` is what pins the **runtime** patch to `10.0.15`; `global.json` pins the **SDK** band to `10.0.404`. Use both when reproducibility matters.
 >
 > For full modern structure (`.slnx`, `Directory.Build.props`, central package management via `Directory.Packages.props`, SourceLink, `RELEASE_NOTES.md`), see the `dotnet-project-structure` skill.
 
@@ -167,7 +187,7 @@ Place at repo root to apply consistent settings across every project in the solu
 | Auth routes | `[Authorize]` en PageModel o action | Comprobar `User.Identity` manualmente |
 | Redirect tras POST | `RedirectToPage` / `RedirectToAction` | Devolver `Page()` tras éxito |
 | JWT secret | `appsettings.json` + user secrets | Hardcodeado en código fuente |
-| Static assets | `app.MapStaticAssets()` | `app.UseStaticFiles()` en .NET 10 |
+| Static assets | `MapStaticAssets()` for build-time assets; `UseStaticFiles()` for runtime/external files | Replacing all static file middleware indiscriminately |
 | Validation errors | `AddProblemDetails()` + `IProblemDetailsService` | Custom JSON error shape per controller |
 | Throttling | `AddRateLimiter` built-in middleware (shared framework) | Homegrown token bucket / IP checks |
 
@@ -188,17 +208,8 @@ builder.Services.AddAuthentication(o =>
     o.LoginPath = "/Account/Login";
     o.SlidingExpiration = true;
     o.ExpireTimeSpan = TimeSpan.FromHours(8);
-    // Don't redirect API calls — return 401 JSON instead
-    o.Events.OnRedirectToLogin = ctx =>
-    {
-        if (ctx.Request.Path.StartsWithSegments("/api"))
-        {
-            ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            return Task.CompletedTask;
-        }
-        ctx.Response.Redirect(ctx.RedirectUri);
-        return Task.CompletedTask;
-    };
+    // .NET 10 returns 401/403 for known API endpoints automatically.
+    // Keep the default cookie events; API detection is metadata-based, not /api-based.
 })
 .AddJwtBearer(o =>
 {
@@ -217,9 +228,11 @@ builder.Services.AddAuthentication(o =>
 });
 ```
 
+> This `AddCookie` variant is for apps **without** ASP.NET Core Identity. With `AddIdentity<,>()`, do **not** add a second cookie or override `DefaultScheme` — `SignInManager` signs in to `IdentityConstants.ApplicationScheme`, so the user would look unauthenticated. Use `ConfigureApplicationCookie` + `AddAuthentication().AddJwtBearer()` as in [program-cs.md](references/program-cs.md).
+
 See [auth.md](references/auth.md) for policies, claim helpers, and Identity seeding.
 
-### Output cache (`.NET 10` native)
+### Output cache (built-in since .NET 7)
 
 ```csharp
 builder.Services.AddOutputCache(o =>
@@ -285,23 +298,30 @@ var status = order.State switch
 
 ### Static assets (`MapStaticAssets`)
 
-In .NET 10, replace `UseStaticFiles()` with `MapStaticAssets()` so CSS/JS bundles get fingerprinted URLs + Brotli/Gzip precompression:
+Use `MapStaticAssets()` (available since .NET 9) for build-time assets and precompression. Keep `UseStaticFiles()` for files outside the manifest, including runtime-generated files and custom file providers:
 
 ```csharp
-// ❌ Old .NET 8 style
-app.UseStaticFiles();
-
-// ✅ .NET 10 — fingerprinting + precompression
+// Build-time assets
 app.MapStaticAssets();
+
+// Add UseStaticFiles with an appropriate FileProvider/RequestPath
+// when the app also serves files outside the static assets manifest.
 ```
 
-`<link>` and `<script>` tag helpers output the fingerprinted URLs automatically once `MapStaticAssets()` is in the pipeline.
+For Razor Pages/MVC, use the appropriate tag helpers and `asp-append-version="true"` for cache-busting URLs. Do not assume that mapping endpoints alone rewrites every asset URL. `MapStaticAssets()` maps endpoints; it is not an early-return static-file middleware.
 
 ---
 
-## .NET 11 — Upcoming
+## .NET 11 — GA, optional upgrade (this skill stays on .NET 10)
 
-> GA previsto noviembre 2026 (STS). **No usar en producción aún.**
-> Ver tabla completa en [references/program-cs.md](references/program-cs.md) sección ".NET 11 Preview".
+> **.NET 11.0.0 / SDK 11.0.100 went GA on Nov 10, 2026** (STS, supported to Nov 2028), with **C# 15** and **EF Core 11**. .NET 8 and .NET 9 reached end of support the same day.
+> .NET 10 sigue siendo **LTS hasta el 14-nov-2028** — ambas líneas terminan casi a la vez, así que el soporte **no** es motivo para migrar. Migra solo por una feature concreta y cuando todas las dependencias (provider EF de Identity, `Scalar.AspNetCore`, `Extct.DTO`) tengan build compatible con 11.x.
 
-Cambios relevantes: Runtime Async V2, Identity TimeProvider, OpenAPI 3.2, OpenTelemetry nativo, C# 15.
+Antes de cambiar a `net11.0`:
+
+- **Mínimo de CPU más alto** — x64 exige x86-64-v2 (SSE4.2/POPCNT), Windows Arm64 exige LSE. No hay error de compilación: el runtime no arranca en una CPU antigua. Probar primero en el host/VM más viejo.
+- **OpenAPI 3.2 por defecto** en los documentos generados por `AddOpenApi()` — fijar la versión o regenerar snapshots/clientes.
+- **EF Core 11 exige .NET 11** — el store de Identity sigue en EF Core 10.x mientras el TFM sea `net10.0`.
+- Instalar el SDK 11 no retargetea nada, pero sin `global.json` la CLI usa el SDK más nuevo (11.0.100) para compilar `net10.0`. Mantén el pin.
+
+Tabla de cambios (features y breaking changes capturados de RC2, sin revalidar contra GA) en [program-cs.md](references/program-cs.md#net-11--ga-optional-upgrade).

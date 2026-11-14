@@ -4,7 +4,7 @@
 
 ```csharp
 [ApiController]                         // ← required: enables auto-validation, binding inference
-[Route("api/v{version:apiVersion}/[controller]")]
+[Route("api/v1/[controller]")]
 [Produces("application/json")]
 [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 public class ProductsController(IProductService service) : ControllerBase
@@ -91,7 +91,7 @@ builder.Services.AddProblemDetails();
 
 // Custom 404 / 422 / 500 handling
 app.UseStatusCodePages();
-app.UseExceptionHandler(); // requiere IExceptionHandler registrado — ver program-cs.md
+app.UseExceptionHandler(); // AddProblemDetails permite el handler por defecto; IExceptionHandler es opcional
 ```
 
 Add per-controller customization by implementing `IProblemDetailsService` or letting the default compose with `[ApiController]`'s built-in `InvalidModelStateResponseFactory`.
@@ -187,11 +187,14 @@ public IActionResult Upload(
 ## API Versioning (simple, without package)
 
 ```csharp
+// Literal routes avoid requiring the Asp.Versioning.Mvc package.
+// To use {version:apiVersion}, install/configure Asp.Versioning.Mvc
+// with AddApiVersioning().AddMvc() and declare API versions.
 // Convention: api/v1/products, api/v2/products
-[Route("api/v1/[controller]")]
+[Route("api/v1/products")]
 public class ProductsV1Controller : ControllerBase { }
 
-[Route("api/v2/[controller]")]
+[Route("api/v2/products")]
 public class ProductsV2Controller : ControllerBase { }
 ```
 
