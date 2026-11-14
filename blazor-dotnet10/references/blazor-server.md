@@ -239,9 +239,20 @@ builder.Services.AddRazorComponents()
 
 3. **Large payloads**: Avoid sending large data through SignalR. Stream or paginate.
 
-4. **MessagePack hub protocol** (custom hubs): if you add your own SignalR hubs with `AddMessagePackProtocol()`, note **CVE-2026-45591** — a stack-overflow DoS via deeply nested MessagePack arrays, fixed in .NET **10.0.9**. Stay on the patched runtime/packages; the default Blazor Server circuit protocol is not MessagePack, so plain Blazor apps are only affected through custom hubs.
+4. **SignalR identity binding** (Nov 2026): **CVE-2026-114146** — Critical (CVSS 9.0) elevation of privilege, fixed in .NET **10.0.15**. SignalR connections were not consistently bound to the identity negotiated at connection establishment, so injected messages could run Hub invocations as the victim. A Blazor Server circuit is a SignalR connection: require runtime **≥ 10.0.15** on every host (restart framework-dependent apps; rebuild + redeploy self-contained ones). There is no config-level mitigation.
 
-5. **Concurrent access**: A circuit processes events sequentially, but service calls can overlap if the user clicks fast. Use `SemaphoreSlim` for critical sections:
+   **MessagePack hub protocol** (custom hubs): if you add your own SignalR hubs with `AddMessagePackProtocol()`, note **CVE-2026-45591** — a stack-overflow DoS via deeply nested MessagePack arrays, fixed in .NET **10.0.9**. Stay on the patched runtime/packages; the default Blazor Server circuit protocol is not MessagePack, so plain Blazor apps are only affected through custom hubs.
+
+5. **Brotli decompression** (new in the Oct 2026 band): **CVE-2026-111497** — out-of-bounds write in .NET's Brotli *decoder*, fixed in .NET **10.0.14**. Three ways a Blazor Server app can hit it:
+   - `HttpClientHandler.AutomaticDecompression = DecompressionMethods.All` (or `GZip | Deflate | Brotli`) on a client that calls an external API — very common;
+   - ASP.NET Core **request decompression** (`app.UseRequestDecompression()`);
+   - direct `System.IO.Compression.BrotliStream` usage.
+
+   None of these are on by default. Require runtime **≥ 10.0.14** and audit every `AutomaticDecompression` registration.
+
+6. **SocketAsyncEventArgs** (new in the Oct 2026 band): **CVE-2026-70197** — memory corruption in the socket async path. The Oct 13 (10.0.13) build only *partially* fixed it; the complete fix landed in **10.0.14**. Socket-heavy Blazor apps (SignalR, outbound `HttpClient`) must move to 10.0.14, not stop at 10.0.13.
+
+7. **Concurrent access**: A circuit processes events sequentially, but service calls can overlap if the user clicks fast. Use `SemaphoreSlim` for critical sections:
 ```csharp
 private readonly SemaphoreSlim _semaphore = new(1, 1);
 
@@ -373,7 +384,7 @@ Resource files: `Resources/Components/Pages/OrderDetail.es.resx`, `.ca.resx`, `.
 
 ## Streaming Rendering (`[StreamRendering]`)
 
-`[StreamRendering]` (the default for `InteractiveServer` in .NET 8+) lets a component render **once immediately** with a placeholder, then re-render when async data finishes. The browser sees the HTML right away and updates it in place.
+`[StreamRendering]` (opt-in; it acts during static SSR / prerender, not on an already-interactive circuit) lets a component render **once immediately** with a placeholder, then re-render when async data finishes. The browser sees the HTML right away and updates it in place.
 
 ```razor
 @page "/dashboard"

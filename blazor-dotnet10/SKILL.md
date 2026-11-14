@@ -1,7 +1,7 @@
 ---
 name: blazor-dotnet10
 description: >
-  Best practices para Blazor Server .NET 10.0.9 (SDK 10.0.301), C# 14, EF Core y SQL Server.
+  Best practices para Blazor Server .NET 10.0.15 (SDK 10.0.404), C# 14, EF Core y SQL Server.
   Usar cuando: trabajar en componentes Blazor Server, acceso a datos con EF Core,
   arquitectura de servicios, o proyectos .NET 10. Diferente de razor-dotnet10 — este skill
   cubre el modelo de circuito Blazor Server, no HTTP request/response.
@@ -13,27 +13,35 @@ license: MIT
 
 # Blazor Server .NET 10 & C# 14 — Best Practices
 
-**.NET 10.0.9** (LTS — .NET 10 GA Nov 2025; current patch Jun 2026) with **SDK 10.0.301** and **C# 14**.
+**.NET 10.0.15** (LTS — .NET 10 GA Nov 2025; current patch Nov 10, 2026) with **SDK 10.0.404** and **C# 14**.
 Focused on **Blazor Server** (not Minimal APIs/MVC).
 
 ## Versions
 
 | Component | Version |
 |-----------|---------|
-| .NET Runtime | 10.0.9 |
-| .NET SDK | 10.0.301 |
+| .NET Runtime | 10.0.15 |
+| .NET SDK | 10.0.404 |
 | C# | 14 |
 | TargetFramework | `net10.0` |
 | LangVersion | `14` |
 
-> SDK 10.0.301 is the banded SDK that ships 10.0.9 — pin your `global.json` to it for reproducible builds.
+> SDK 10.0.404 is the banded SDK that ships runtime 10.0.15 — pin your `global.json` to it for reproducible builds.
 >
-> **10.0.9 is a security patch (Jun 2026)** — stay on the latest 10.0.x. Relevant fixes:
-> - **CVE-2026-45591** — DoS (stack overflow) via deeply nested MessagePack arrays in the SignalR MessagePack hub protocol. Relevant if your app adds custom SignalR hubs with `AddMessagePackProtocol()`. Fixed in 10.0.9.
-> - **CVE-2026-40372** — `Microsoft.AspNetCore.DataProtection` 10.0.0–10.0.6: the managed authenticated encryptor computed the HMAC over the wrong bytes. Update packages/runtime to 10.0.9.
-> - **CVE-2026-45490** — EoP via a weak-ACL named pipe in the `dotnet.exe` workload (Windows). Use SDK 10.0.301+.
->
-> For the full security-audit checklist, use the **`blazor-security-audit`** skill.
+> .NET 10 is **LTS** — support runs to **Nov 14, 2028**.
+
+### Security baseline (Nov 2026)
+
+**Minimum: runtime ≥ 10.0.15, SDK ≥ 10.0.404** (or 10.0.115). Full release history, CVE tables and the
+patch-upgrade checklist live in **[security-baseline.md](references/security-baseline.md)** — read it
+before any version bump, upgrade or deployment question. The essentials:
+
+- **CVE-2026-114146 (Critical)** — SignalR identity-binding EoP, fixed in 10.0.15. Every Blazor Server circuit is a SignalR connection: patch the runtime everywhere; rebuild + redeploy self-contained apps and container images.
+- **Three things a runtime update does *not* fix**: scaffolded Identity `ForgotPassword` / `ResendEmailConfirmation` code (CVE-2026-118741 — fix the generated source), the `System.Formats.Cbor` package (CVE-2026-118747), and the Blazor WASM host packages (CVE-2026-102870).
+- **SDK band**: a `global.json` pinned to the 3xx band (10.0.302/303) can never reach the patched runtime — pin 10.0.404.
+- Apps that ever ran on 10.0.0–10.0.6 must **rotate the Data Protection key ring** (CVE-2026-40372).
+
+> For auditing an existing app, use the **`blazor-security-audit`** skill.
 
 ## What's New in .NET 10 (Blazor Server)
 
@@ -47,12 +55,14 @@ The deltas most relevant to a Blazor Server app:
 - **Nested/complex form validation** is now first-class in `EditForm`.
 - **Direct JS property access** — `JS.GetValueAsync<T>(...)` / `JS.SetValueAsync(...)` read/write JS object properties without wrapper functions.
 - **Passkeys / WebAuthn** scaffolded by the Blazor Web App template (passwordless) → hardening lives in **`blazor-security-audit`**.
-- **EF Core 10** (ships alongside .NET 10; EF Core 11 expected Nov 2026): SQL Server 2025 **JSON columns** and **VECTOR** support, **named query filters** (multiple filters per entity, selectively disableable), and LINQ translation improvements — see [ef-core-data.md](references/ef-core-data.md).
+- **EF Core 10** (ships alongside .NET 10; EF Core 11 shipped Nov 10, 2026 but **requires .NET 11** — stay on EF Core 10.x here): SQL Server 2025 **JSON columns** and **VECTOR** support, **named query filters** (multiple filters per entity, selectively disableable), and LINQ translation improvements — see [ef-core-data.md](references/ef-core-data.md).
 
 ## Reference Files
 
 | File | When to read |
 |------|-------------|
+| [security-baseline.md](references/security-baseline.md) | Version bumps, patch upgrades, deployment: minimum runtime/SDK, CVE tables, upgrade checklist, how to update this skill on the next patch |
+| [cheat-sheet.md](references/cheat-sheet.md) | One-page reminder: the 5 daily patterns + condensed MANDATORY table |
 | [blazor-server.md](references/blazor-server.md) | Component lifecycle, parameters, StateHasChanged, forms, render modes, SignalR, ErrorBoundary, streaming rendering |
 | [csharp-14.md](references/csharp-14.md) | Extension blocks, `field` keyword, null-conditional assignment, pattern matching |
 | [ef-core-data.md](references/ef-core-data.md) | DbContext, IDbContextFactory, queries, FILESTREAM, transactions, migrations |
@@ -73,18 +83,22 @@ Read the relevant reference file before implementing. For quick patterns, use th
 
 ### Pin SDK with `global.json`
 
-Place at repo root to lock the SDK to **10.0.301** for reproducible builds:
+Place at repo root to lock the SDK to **10.0.404** for reproducible builds:
 
 ```json
 {
   "sdk": {
-    "version": "10.0.301",
+    "version": "10.0.404",
     "rollForward": "latestPatch"
   }
 }
 ```
 
-> `latestPatch` stays within the 10.0.3xx band (picks up security patches, stays reproducible). `latestFeature` would silently jump to 10.0.4xx when installed — use it only if you *want* to float across feature bands.
+> `latestPatch` stays within the 10.0.4xx band (picks up security patches, stays reproducible). `latestFeature` would silently jump to 10.0.5xx when installed — use it only if you *want* to float across feature bands.
+>
+> The old pin `10.0.302` (3xx band) **cannot** reach 10.0.15: the 3xx band stops at 10.0.303. Migrate to `10.0.404` (4xx band) or `10.0.115` (1xx band) — both ship 10.0.15.
+>
+> Installing the .NET 11 SDK (11.0.100) side by side does **not** change this: `latestPatch` never leaves the 10.0.4xx band, and a project only moves to .NET 11 when you change its `TargetFramework`. Without a `global.json`, however, the CLI picks the newest installed SDK (11.0.100) — still building `net10.0`, but with the newer MSBuild/analyzers. Pin it.
 
 ### Shared MSBuild properties (`Directory.Build.props`)
 
@@ -117,8 +131,8 @@ Place at repo root to apply consistent settings across every project in the solu
     <LangVersion>14</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- Optional: pin runtime to 10.0.9 for self-contained/published apps -->
-    <RuntimeFrameworkVersion>10.0.9</RuntimeFrameworkVersion>
+    <!-- Optional: pin runtime to 10.0.15 for self-contained/published apps -->
+    <RuntimeFrameworkVersion>10.0.15</RuntimeFrameworkVersion>
   </PropertyGroup>
 
   <ItemGroup>
@@ -144,12 +158,46 @@ Place at repo root to apply consistent settings across every project in the solu
 
     <!-- QuickGrid is built-in with Microsoft.AspNetCore.Components.QuickGrid (no extra package) -->
   </ItemGroup>
+
+  <!-- ONLY if the solution hosts Blazor WebAssembly (CVE-2026-102870):
+       the shared runtime update alone does NOT fix the WASM debugger RCE.
+       Pin these explicitly to 10.0.14+ (current: 10.0.15) in the WASM host project. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.15" />
+  </ItemGroup>
 </Project>
 ```
 
-> `TargetFramework` stays `net10.0` (a floating major). `RuntimeFrameworkVersion` is what pins the **runtime** patch to `10.0.9`; `global.json` pins the **SDK** band to `10.0.301`. Use both when reproducibility matters.
+> `TargetFramework` stays `net10.0` (a floating major). `RuntimeFrameworkVersion` is what pins the **runtime** patch to `10.0.15`; `global.json` pins the **SDK** band to `10.0.404`. Use both when reproducibility matters.
 >
-> For full modern structure (`.slnx`, `Directory.Build.props`, central package management via `Directory.Packages.props`, SourceLink, RELEASE_NOTES.md), see the `dotnet-project-structure` skill.
+> The floating `10.*` / `2.*` versions above are convenient for a single project; in a real solution pin exact versions in `Directory.Packages.props` (Central Package Management). For full modern structure (`.slnx`, `Directory.Build.props`, central package management via `Directory.Packages.props`, SourceLink, RELEASE_NOTES.md), see the `dotnet-project-structure` skill.
+>
+> ⚠️ **Never rely on `10.*` for the Blazor WebAssembly host packages** — a floating `10.*` can resolve to 10.0.13, where CVE-2026-102870 was only partially fixed. Pin an exact version ≥ `10.0.14` (current: `10.0.15`) for `Microsoft.AspNetCore.Components.WebAssembly.Server` and `...WebAssembly.DevServer`.
+
+### Minimal pipeline (`Program.cs`)
+
+```csharp
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents();
+
+var app = builder.Build();
+
+if (!app.Environment.IsDevelopment())
+    app.UseExceptionHandler("/Error");
+
+app.MapStaticAssets();          // fingerprinted + precompressed assets — NOT UseStaticFiles()
+app.UseAntiforgery();
+
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode();
+
+app.Run();
+```
+
+> `MapStaticAssets()` is what activates the fingerprinted/Brotli-precompressed `blazor.web.js` pipeline — plain `UseStaticFiles()` skips it.
 
 ---
 
@@ -400,11 +448,24 @@ ArgumentException.ThrowIfNullOrWhiteSpace(code);
 ArgumentOutOfRangeException.ThrowIfNegativeOrZero(id);
 ```
 
+> UI strings in the examples are in Spanish (org audience) — localize per culture in your own apps.
+
 ### Result Pattern (`Extct.DTO.Result<T>`)
 
 All service methods return `Result<T>` — no exceptions for domain errors.
 
-> **About `Extct.DTO`**: this is an **internal Scopweb package** (not on nuget.org) shipped via the organization's private feed. It provides `Result<T>` with `Success`/`SuccessM`/`Failure`/`FailureM` factories and a `Message` channel for UI feedback. If you're outside that org, swap in your own equivalent (`OneOf`, `ErrorOr`, `Ardalis.Result`, or a 30-line home-grown record) — the rest of the skill still applies.
+> **About `Extct.DTO`**: this is an **internal Scopweb package** (not on nuget.org) shipped via the organization's private feed. It provides `Result<T>` with `Success`/`SuccessM`/`Failure`/`FailureM` factories and a `Message` channel for UI feedback. If you're outside that org, swap in your own equivalent (`OneOf`, `ErrorOr`, `Ardalis.Result`, or the minimal shape below) — the rest of the skill still applies.
+
+```csharp
+// Minimal equivalent shape if you don't have Extct.DTO
+public sealed record Result<T>(bool IsSuccess, T? Value, string? Error, string? Message)
+{
+    public static Result<T> Success(T value)                    => new(true, value, null, null);
+    public static Result<T> SuccessM(T value, string message)   => new(true, value, null, message);
+    public static Result<T> Failure(string error)               => new(false, default, error, null);
+    public static Result<T> FailureM(string error, string msg)  => new(false, default, error, msg);
+}
+```
 
 ```csharp
 // Namespace: Extct.DTO
@@ -491,7 +552,7 @@ else
 ```csharp
 // Program.cs
 builder.Services.AddCascadingAuthenticationState();
-builder.Services.AddAuthentication(IdentityConstants.ApplicationCookie).AddApplicationCookie();
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
 builder.Services.AddAuthorization(o => o.AddPolicy("AdminOnly", p => p.RequireRole("Admin")));
 ```
 
@@ -588,7 +649,8 @@ builder.Services.AddResiliencePipeline("dapper-read", b =>
 ```csharp
 builder.Services.AddHealthChecks()
     .AddSqlServer(builder.Configuration.GetConnectionString("Default")!, tags: new[] { "ready" })
-    .AddDbContextCheck<AppDbContext>("ef", tags: new[] { "ready" });
+    .AddDbContextCheck<AppDbContext>("ef", tags: new[] { "ready" })
+    .AddCheck<HybridCacheHealthCheck>("hybrid-cache", tags: new[] { "ready" }); // impl in health-checks.md
 
 app.MapHealthChecks("/health/live",  new() { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new() { Predicate = c => c.Tags.Contains("ready") });
@@ -622,7 +684,7 @@ app.MapHealthChecks("/health/ready", new() { Predicate = c => c.Tags.Contains("r
 else { <DashboardGrid Stats="_stats" /> }
 ```
 
-> Default for `InteractiveServer` in .NET 8+. The page is sent immediately with a placeholder, then delta-rendered when the load finishes. Combine with `PersistentComponentState` to avoid re-fetching.
+> **Opt-in** (`[StreamRendering]` is not a default) and it only acts during **static SSR / prerender**: the page is sent immediately with a placeholder, then patched in place when the load finishes. Once the circuit is interactive, updates flow over SignalR as usual. Combine with `PersistentComponentState` to avoid re-fetching.
 
 ---
 
@@ -645,6 +707,7 @@ else { <DashboardGrid Stats="_stats" /> }
 | Component params | `[Parameter, EditorRequired]` | `[Parameter]` without default |
 | Forms | `<EditForm>` | HTML `<form>` |
 | External callbacks | `InvokeAsync(() => StateHasChanged())` | Direct `StateHasChanged()` |
+| Concurrent clicks / double-submit | `SemaphoreSlim(1,1)` + `WaitAsync(0)` guard | Letting the user fire the same handler N times |
 | Error handling (render) | Wrap in `<ErrorBoundary>` at app level | Unhandled exception → yellow screen of death |
 | Nullable | Initialize all, `= default!` for injected | Leave nullable warnings |
 | Timestamps | `DateTime.UtcNow` | `DateTime.Now` |
@@ -697,3 +760,32 @@ Need runtime changes? → No → IOptions<T>
                       → Yes → Need per-request? → Yes → IOptionsSnapshot<T>
                                                 → No  → IOptionsMonitor<T> + OnChange()
 ```
+
+---
+
+## .NET 11 — GA, optional upgrade (this skill stays on .NET 10)
+
+> **.NET 11.0.0 / SDK 11.0.100 went GA on Nov 10, 2026** (STS, supported to Nov 2028), with **C# 15** and **EF Core 11**. .NET 8 and .NET 9 reached end of support the same day.
+> .NET 10 remains **LTS** until Nov 14, 2028 — i.e. both lines end at roughly the same time, so the support window is **not** a reason to move. Move only for a feature you need, and only once every dependency (EF provider, component libraries, `Extct.DTO`) ships an 11.x-compatible build.
+
+Check before retargeting to `net11.0`:
+
+- **Minimum CPU baseline raised** — x64 needs x86-64-v2 (SSE4.2/POPCNT), Windows Arm64 needs LSE. There is no build error: the runtime simply refuses to start on an older CPU. Test on the oldest production host/VM first.
+- **EF Core 11 requires .NET 11** — it cannot be adopted on its own from a `net10.0` project. SQL Server vector search in EF Core 11 is still experimental.
+- **OpenAPI 3.2 is the default** for generated documents — pin the version or regenerate client snapshots.
+- Still preview/extra-package in 11: runtime async (opt-in via `<Features>runtime-async=on</Features>`), `Microsoft.AspNetCore.Components.AI` (prerelease for the whole .NET 11 lifetime), Blazor circuit pause on inactive tabs.
+
+Blazor-relevant breaking changes (captured from the RC2 notes — re-check against the official .NET 11 breaking-changes page before migrating):
+
+| Change | Impact |
+|--------|--------|
+| **QuickGrid `AnchorMode` / `ItemComparer` no longer experimental** | Stop suppressing `ASP0030` — the diagnostics become plain errors once the attributes are gone |
+| **`AddRazorRuntimeCompilation` remaining overloads now obsolete** | New `ASPDEPR003` warning on rebuild. Drop the package in production; use Hot Reload in dev |
+| **`BasePath` component namespace change** | Moved from `Microsoft.AspNetCore.Components.Endpoints` → `Microsoft.AspNetCore.Components`. Update explicit imports |
+| **`IValidationMessageFormatter` removed** | Custom validation attributes must override `ValidationAttribute.FormatMessage(string format, string name)` instead |
+| **Experimental `DeviceBoundSessions` removed** | If you were trialling `Microsoft.AspNetCore.Authentication.DeviceBoundSessions`, that config cannot be carried forward — use a supported scheme |
+| **`Virtualize` end-anchoring fix** | Fix in the virtualizer after the initial provider load |
+
+Runtime-wide items that also land in .NET 11: **Runtime Async V2** (no more deadlocks mixing async with legacy sync primitives), **Identity `TimeProvider`** (testable token expiry), **OpenAPI 3.2**, **native OpenTelemetry in ASP.NET Core**, `IOutputCachePolicyProvider`, and **C# 15** collection-expression arguments.
+
+> Migration path .NET 10 → .NET 11 for this stack: retarget `TargetFramework`, bump `Microsoft.*` packages to 11.0.x (remove any `11.0.0-rc.*`), move the `global.json` pin to `11.0.100`, then work through the list above.

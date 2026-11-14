@@ -122,7 +122,7 @@ var page = await ctx.Orders
 
 ## EF Core 10 Highlights
 
-EF Core 10 ships alongside .NET 10 (EF Core 11 is expected Nov 2026). The most useful additions for this stack:
+EF Core 10 ships alongside .NET 10 (EF Core 11 shipped Nov 10, 2026 but requires .NET 11 — on `net10.0` stay on EF Core 10.x). The most useful additions for this stack:
 
 ### Named query filters (multiple filters per entity)
 

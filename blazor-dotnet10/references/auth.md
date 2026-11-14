@@ -11,8 +11,8 @@ Blazor Server uses the same auth pipeline as the rest of ASP.NET Core, but compo
 ```csharp
 // Program.cs
 builder.Services.AddCascadingAuthenticationState();   // Blazor-side
-builder.Services.AddAuthentication(IdentityConstants.ApplicationCookie)
-    .AddApplicationCookie();
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
+    .AddIdentityCookies();
 
 // Or with JwtBearer for SPAs/APIs
 // .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, ...);
@@ -26,7 +26,7 @@ builder.Services.AddAuthorization(options =>
 });
 ```
 
-For Blazor Server the cookie scheme (`IdentityConstants.ApplicationCookie`) is typical. For pure-JWT SPAs use `JwtBearer`.
+For Blazor Server the cookie scheme (`IdentityConstants.ApplicationScheme`) is typical. For pure-JWT SPAs use `JwtBearer`.
 
 ---
 

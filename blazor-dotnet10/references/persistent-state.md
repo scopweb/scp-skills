@@ -111,7 +111,7 @@ If your data is loaded asynchronously, the `factory` overload of `PersistAsJson`
 
 ## Streaming Rendering + Persistent State
 
-With `[StreamRendering]` (the default for interactive Blazor in .NET 8+), combine with a guard so the persisted state isn't overwritten on the first interactive render:
+With `[StreamRendering]` (opt-in; applies to the static SSR / prerender pass), combine with a guard so the persisted state isn't overwritten on the first interactive render:
 
 ```razor
 @page "/dashboard"
