@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+- **New skill**: `filesystem-ultra-tools` — the tool catalog of the `filesystem-ultra`
+  MCP server (35 tools ultra / 19 agent / 18 strict): discovery order, recommended
+  flags and the guarantees the server keeps (OCC, backups, paths, `retryable`).
+  Path: `./filesystem-ultra-tools/`
+
+  The canonical source is `.claude/skills/filesystem-ultra-tools/SKILL.md` in
+  `scopweb/mcp-filesystem-go-ultra`; this copy is synchronized from it at
+  v4.9.4 (tag `v4.9.4`, commit `250db16`).
+
 ## [1.6.0] — 2026-06-05
 
 ### Added
