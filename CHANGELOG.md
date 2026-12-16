@@ -19,6 +19,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `scopweb/mcp-filesystem-go-ultra`; this copy is synchronized from it at
   v4.9.4 (tag `v4.9.4`, commit `250db16`).
 
+- **New skills for .NET 11** (11.0.1 / SDK 11.0.101, C# 15, STS until 2028-11-14),
+  created from their .NET 10 counterparts, which stay as the LTS option:
+  - `blazor-dotnet11` — automatic antiforgery, static-SSR client validation, async
+    validation, `CacheView`, circuit pause, QuickGrid URL navigation, EF Core 11,
+    SqlClient 7, Dec 2026 CVEs. New `references/csharp-15.md`. Path: `./blazor-dotnet11/`
+  - `razor-dotnet11` — OpenAPI 3.2 default, union types in JSON bodies, `[ShortCircuit]`,
+    Identity/passkey changes, .NET 10 → 11 breaking-change table. Path: `./razor-dotnet11/`
+  - `console-dotnet11` — System.CommandLine 2.0 stable API, file-based apps, `Process`
+    APIs, host/config breaking changes, xUnit v3. `references/net11-upcoming.md`
+    replaced by `references/net11-whats-new.md`. Path: `./console-dotnet11/`
+
 ## [1.6.0] — 2026-06-05
 
 ### Added

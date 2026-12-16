@@ -71,6 +71,21 @@
       "description": "Best practices for .NET 10 CLI tools and console apps: IHost setup, DI, appsettings, Serilog, secrets management, Result<T> error handling and testing patterns"
     },
     {
+      "name": "blazor-dotnet11",
+      "path": "./blazor-dotnet11",
+      "description": "Blazor Server best practices for .NET 11.0.1 (SDK 11.0.101) and C# 15: components, EF Core 11, Dapper, QuickGrid URL navigation, CacheView, async validation, circuit pause, HybridCache, auth, resilience, health checks and SQL Server"
+    },
+    {
+      "name": "razor-dotnet11",
+      "path": "./razor-dotnet11",
+      "description": "Razor Pages, MVC and API Controllers on .NET 11.0.1 (SDK 11.0.101) and C# 15: Dapper, dual Cookie/JWT auth, OpenAPI 3.2, union types in JSON bodies, ShortCircuit, migration from .NET 10"
+    },
+    {
+      "name": "console-dotnet11",
+      "path": "./console-dotnet11",
+      "description": "Best practices for .NET 11 CLI tools and console apps: IHost setup, DI, Serilog, secrets, System.CommandLine 2.0, file-based apps, xUnit v3 testing and migration from .NET 10"
+    },
+    {
       "name": "scopweb-theme",
       "path": "./scopweb-theme",
       "description": "Apply the Scopweb visual theme to Astro Starlight docs projects, including design tokens, typography, social link integration, and CSS customization"

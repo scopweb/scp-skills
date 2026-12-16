@@ -54,6 +54,9 @@ To force a skill, ask Claude explicitly:
 | [`blazor-security-audit`](./blazor-security-audit/SKILL.md) | Blazor Server .NET 10 | Security audit: auth, authorization, SignalR circuit protection, CSP, OWASP |
 | [`razor-dotnet10`](./razor-dotnet10/SKILL.md) | Razor Pages .NET 10 | Pages, Dapper data access, dual Cookie/JWT auth, `Respuesta<T>` response wrapper |
 | [`console-dotnet10`](./console-dotnet10/SKILL.md) | .NET 10 CLI | IHost setup, DI, appsettings, Serilog, secrets, `Result<T>`, testing |
+| [`blazor-dotnet11`](./blazor-dotnet11/SKILL.md) | Blazor Server .NET 11.0.1 (STS) | C# 15, EF Core 11, CacheView, async validation, circuit pause, QuickGrid URL navigation |
+| [`razor-dotnet11`](./razor-dotnet11/SKILL.md) | Razor Pages / MVC / API .NET 11.0.1 (STS) | C# 15 unions in JSON bodies, OpenAPI 3.2, `[ShortCircuit]`, migration from .NET 10 |
+| [`console-dotnet11`](./console-dotnet11/SKILL.md) | .NET 11 CLI (STS) | IHost, System.CommandLine 2.0, file-based apps, `Process` APIs, xUnit v3 |
 
 ### Go
 
