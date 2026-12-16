@@ -30,6 +30,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     APIs, host/config breaking changes, xUnit v3. `references/net11-upcoming.md`
     replaced by `references/net11-whats-new.md`. Path: `./console-dotnet11/`
 
+- **New skills**:
+  - `cyber-vuln-detect` — security code review for Go, .NET and other languages
+    (OWASP Top 10, CWE, subtle vulnerabilities). Path: `./cyber-vuln-detect/`
+  - `go-build` — usage guide for the go-build-mcp server (Go toolchain without
+    shell access). Path: `./go-build/`
+  - `mcp-mssql-tools` — tool guide for the mcp-go-mssql server. Path: `./mcp-mssql-tools/`
+  - `filesystem-light-tools` — tool discovery for the filesystem-light MCP server.
+    Path: `./filesystem-light-tools/`
+  - `kahneman-system2` — System 2 decision-making framework. Path: `./kahneman-decisiones/`
+- `go-supply-chain` is now committed to the repository; it was already listed in
+  the catalog.
+- New references: `mcp-spec-reviewer/reference/authorization.md` (with a skill
+  `CHANGELOG.md`), `wp-plugin-development/references/migrations.md` and
+  `wp-plugin-development/references/wp-cli.md`.
+
+### Fixed
+- `blazor-dotnet10` pointed to `./blazor-Server-net10`, which no longer exists;
+  the catalog and README now use `./blazor-dotnet10`.
+
 ## [1.6.0] — 2026-06-05
 
 ### Added

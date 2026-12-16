@@ -50,7 +50,7 @@ To force a skill, ask Claude explicitly:
 
 | Skill | Stack | Purpose |
 |-------|-------|---------|
-| [`blazor-dotnet10`](./blazor-Server-net10/SKILL.md) | Blazor Server .NET 10.0.8 | Components, EF Core, Dapper, QuickGrid, SignalR, HybridCache, auth, resilience, health checks |
+| [`blazor-dotnet10`](./blazor-dotnet10/SKILL.md) | Blazor Server .NET 10.0.8 | Components, EF Core, Dapper, QuickGrid, SignalR, HybridCache, auth, resilience, health checks |
 | [`blazor-security-audit`](./blazor-security-audit/SKILL.md) | Blazor Server .NET 10 | Security audit: auth, authorization, SignalR circuit protection, CSP, OWASP |
 | [`razor-dotnet10`](./razor-dotnet10/SKILL.md) | Razor Pages .NET 10 | Pages, Dapper data access, dual Cookie/JWT auth, `Respuesta<T>` response wrapper |
 | [`console-dotnet10`](./console-dotnet10/SKILL.md) | .NET 10 CLI | IHost setup, DI, appsettings, Serilog, secrets, `Result<T>`, testing |
@@ -64,6 +64,7 @@ To force a skill, ask Claude explicitly:
 |-------|---------|
 | [`go-secure`](./go-secure/SKILL.md) | Go secure development: best practices, security patterns, dependency auditing |
 | [`go-supply-chain`](./go-supply-chain/SKILL.md) | Security hardening for Go module dependencies: detects malicious code, telemetry, obfuscation, XOR encoding, `go:linkname` abuse, suspicious network calls |
+| [`go-build`](./go-build/SKILL.md) | Use the go-build-mcp server: build, test, vet, run, fmt, mod tidy and list for clients without shell access |
 
 ### MCP & AI
 
@@ -71,6 +72,9 @@ To force a skill, ask Claude explicitly:
 |-------|---------|
 | [`mcp-spec-reviewer`](./mcp-spec-reviewer/SKILL.md) | Review MCP servers against the official MCP spec (2025-11-25): lifecycle, transports, tools, resources, prompts, security, Claude Desktop compat |
 | [`mcp-docs-generator`](./mcp-docs-generator/SKILL.md) | Generate professional Astro Starlight documentation sites for MCP servers |
+| [`filesystem-ultra-tools`](./filesystem-ultra-tools/SKILL.md) | Tool catalog for the filesystem-ultra MCP server: discovery order, recommended flags, OCC, backups, `retryable` |
+| [`filesystem-light-tools`](./filesystem-light-tools/SKILL.md) | Tool discovery for the filesystem-light MCP server, so the client knows every available tool |
+| [`mcp-mssql-tools`](./mcp-mssql-tools/SKILL.md) | Guide to the mcp-go-mssql server tools: which tool to use for each SQL Server task |
 
 ### WordPress
 
@@ -92,6 +96,8 @@ To force a skill, ask Claude explicitly:
 | Skill | Purpose |
 |-------|---------|
 | [`naming-i18n`](./Consells-sobre-nomenclatura/SKILL.md) | Conveni de nomenclatura per a equips catalans: anglès al codi, català a comentaris i UI. Inclou glossari ~120 termes i guia per llenguatge (C#, TypeScript, SQL, Python, Go) |
+| [`cyber-vuln-detect`](./cyber-vuln-detect/SKILL.md) | Security code review across Go, .NET and other languages: OWASP Top 10, CWE, race conditions, request smuggling, weak crypto |
+| [`kahneman-system2`](./kahneman-decisiones/SKILL.md) | Decision-making framework based on Kahneman's System 2: slow, deliberate analysis of options and biases |
 
 > **Note**: Some additional directories exist in the repository that are **not** in the catalog (`copy-skill/`, `github-profesional/`, `goland/`, `sql-to-model/`, `subagent-driven-development/`, `vue3-scp/`, `address-repair/`, plus a few experimental drafts). They are personal work-in-progress, backups, or pending review. The [`package.json`](package.json) is the source of truth for the official catalog.
 
